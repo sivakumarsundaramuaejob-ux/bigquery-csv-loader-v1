@@ -33,6 +33,33 @@ python load_to_bigquery.py \
 `sample_data.csv` contains five synthetic order records to try the pipeline.
 Replace it with your own CSV file when ready.
 
+## Data flow
+
+```mermaid
+flowchart TD
+    input["Local CSV and CLI arguments"]
+    validate{"Does the CSV file exist?"}
+    credentials["Application Default Credentials"]
+    client["Create BigQuery client"]
+    config["Configure CSV load job<br/>Autodetect schema; append rows"]
+    destination["Submit file to project.dataset.table<br/>BigQuery creates the table if needed"]
+    wait["Wait for the load job to finish"]
+    success["Print rows loaded and job ID<br/>Exit 0"]
+    failure["Print error to stderr<br/>Exit nonzero"]
+
+    input --> validate
+    validate -- No --> failure
+    validate -- Yes --> client
+    credentials --> client
+    client --> config
+    config --> destination
+    destination --> wait
+    wait --> success
+    client -. Authentication or API error .-> failure
+    destination -. API error .-> failure
+    wait -. Load job error .-> failure
+```
+
 Optionally pass `--location` when the dataset is in a specific BigQuery
 location, such as `US` or `europe-west1`.
 
