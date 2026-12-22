@@ -38,12 +38,27 @@ python load_to_bigquery.py \
 `sample_data.csv` contains five synthetic order records to try the pipeline.
 Replace it with your own CSV file when ready.
 
+## Data quality validation
+
+Before creating a BigQuery client or submitting a load job, the local CSV
+validation checks that:
+
+- The file is UTF-8 CSV with a header and at least one data row.
+- Header names are nonblank, unique (case-insensitive), and have no surrounding
+  whitespace.
+- Every data row has the same number of columns as the header, and blank rows
+  are rejected.
+
+All detected issues are printed to stderr, and the load stops without sending
+the file to BigQuery. Blank individual field values are allowed; this
+schema-agnostic validation does not enforce data types or business rules.
+
 ## Data flow
 
 ```mermaid
 flowchart TD
     input["Local CSV and CLI arguments"]
-    validate{"Does the CSV file exist?"}
+    validate{"Does the CSV pass local validation?"}
     credentials["Application Default Credentials"]
     client["Create BigQuery client"]
     config["Configure CSV load job<br/>Autodetect schema; append rows"]
@@ -75,7 +90,7 @@ flowchart LR
     source["Source<br/>Local CSV file"]
     options["Run options<br/>project, dataset, table<br/>optional location"]
     auth["Authentication<br/>Application Default Credentials"]
-    loader["Process<br/>load_to_bigquery.py<br/>validate file and submit job"]
+    loader["Process<br/>load_to_bigquery.py<br/>validate CSV and submit job"]
     job["BigQuery load job<br/>CSV; autodetect schema<br/>append rows"]
     target["Target<br/>project.dataset.table<br/>created if missing"]
     result["Run result<br/>job ID and rows loaded<br/>printed to stdout"]

@@ -7,6 +7,8 @@ import google.auth.exceptions
 from google.api_core.exceptions import GoogleAPICallError
 from google.cloud import bigquery
 
+from csv_validation import CsvValidationError, validate_csv_file
+
 
 def load_csv_to_bigquery(
     file_path: Path,
@@ -17,6 +19,8 @@ def load_csv_to_bigquery(
 ):
     if not file_path.is_file():
         raise FileNotFoundError(f"CSV file not found: {file_path}")
+
+    validate_csv_file(file_path)
 
     client = bigquery.Client(project=project, location=location)
     destination = f"{project}.{dataset}.{table}"
@@ -39,7 +43,7 @@ def load_csv_to_bigquery(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Append a local CSV file to a Google BigQuery table."
+        description="Validate and append a local CSV file to a Google BigQuery table."
     )
     parser.add_argument("--file", required=True, type=Path, help="Path to the CSV file")
     parser.add_argument("--project", required=True, help="Google Cloud project ID")
@@ -59,6 +63,11 @@ def main() -> int:
             args.table,
             args.location,
         )
+    except CsvValidationError as exc:
+        print("CSV validation failed:", file=sys.stderr)
+        for issue in exc.issues:
+            print(f" - {issue}", file=sys.stderr)
+        return 1
     except (GoogleAPICallError, google.auth.exceptions.GoogleAuthError, OSError) as exc:
         print(f"BigQuery load failed: {exc}", file=sys.stderr)
         return 1
