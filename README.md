@@ -1,0 +1,37 @@
+# BigQuery CSV Loader (V1)
+
+A small command-line pipeline that loads a local CSV file into a Google BigQuery
+table. It uses Application Default Credentials (ADC), autodetects the table
+schema, and appends rows. BigQuery creates the destination table if it does not
+already exist.
+
+## Setup
+
+Use Python 3.11 or newer:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+gcloud auth application-default login
+```
+
+The authenticated identity needs permission to create load jobs in the project
+and to create or append to tables in the destination dataset (for example,
+BigQuery Job User on the project and BigQuery Data Editor on the dataset).
+
+## Run
+
+```bash
+python load_to_bigquery.py \
+  --file ./data.csv \
+  --project YOUR_GCP_PROJECT \
+  --dataset YOUR_BIGQUERY_DATASET \
+  --table YOUR_BIGQUERY_TABLE
+```
+
+Optionally pass `--location` when the dataset is in a specific BigQuery
+location, such as `US` or `europe-west1`.
+
+The load is an append operation. Re-running the command loads the rows again;
+V1 does not deduplicate records or provide overwrite behavior.
