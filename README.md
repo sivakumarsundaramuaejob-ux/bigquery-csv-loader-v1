@@ -53,6 +53,29 @@ All detected issues are printed to stderr, and the load stops without sending
 the file to BigQuery. Blank individual field values are allowed; this
 schema-agnostic validation does not enforce data types or business rules.
 
+### Validation flow
+
+```mermaid
+flowchart TD
+    source["Local CSV file"]
+    exists{"Does the file exist?"}
+    validator["validate_csv_file()"]
+    checks["Check CSV syntax and UTF-8<br/>Check header and column names<br/>Check row widths and blank rows<br/>Require at least one data row"]
+    issues{"Any validation issues?"}
+    reject["Report error to stderr<br/>Exit 1; do not contact BigQuery"]
+    pass["Validation passes"]
+    load["Create BigQuery client<br/>Submit load job"]
+
+    source --> exists
+    exists -- No --> reject
+    exists -- Yes --> validator
+    validator --> checks
+    checks --> issues
+    issues -- Yes --> reject
+    issues -- No --> pass
+    pass --> load
+```
+
 ## Data flow
 
 ```mermaid
