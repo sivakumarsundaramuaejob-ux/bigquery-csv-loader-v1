@@ -65,6 +65,32 @@ flowchart TD
     wait -. Load job error .-> failure
 ```
 
+## Data lineage
+
+This table-level graph shows where the data comes from, how it is loaded, and
+where it lands:
+
+```mermaid
+flowchart LR
+    source["Source<br/>Local CSV file"]
+    options["Run options<br/>project, dataset, table<br/>optional location"]
+    auth["Authentication<br/>Application Default Credentials"]
+    loader["Process<br/>load_to_bigquery.py<br/>validate file and submit job"]
+    job["BigQuery load job<br/>CSV; autodetect schema<br/>append rows"]
+    target["Target<br/>project.dataset.table<br/>created if missing"]
+    result["Run result<br/>job ID and rows loaded<br/>printed to stdout"]
+
+    source --> loader
+    options --> loader
+    auth --> loader
+    loader --> job
+    job --> target
+    job --> result
+```
+
+The loader does not transform CSV values or persist lineage metadata; the job
+ID and row count are reported when the load completes.
+
 Optionally pass `--location` when the dataset is in a specific BigQuery
 location, such as `US` or `europe-west1`.
 
