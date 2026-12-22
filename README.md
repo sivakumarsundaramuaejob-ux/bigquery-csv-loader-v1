@@ -7,12 +7,14 @@ already exist.
 
 ## Setup
 
-Use Python 3.11 or newer:
+Use Python 3.11 or newer. From Terminal, first change to the repository
+directory, then run:
 
 ```bash
+python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 gcloud auth application-default login
 ```
 
@@ -21,6 +23,9 @@ and to create or append to tables in the destination dataset (for example,
 BigQuery Job User on the project and BigQuery Data Editor on the dataset).
 
 ## Run
+
+Run this from the repository directory with an active GCP project and dataset.
+Replace the placeholder values with your own IDs:
 
 ```bash
 python load_to_bigquery.py \
