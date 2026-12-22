@@ -1,0 +1,6 @@
+order_id,customer_id,order_date,amount,status
+1001,C001,2026-03-14,49.95,completed
+1002,C002,2026-04-02,120.00,shipped
+1003,C001,2026-05-19,18.50,pending
+1004,C003,2026-06-07,76.25,completed
+1005,C004,2026-07-23,9.99,cancelled

@@ -24,11 +24,14 @@ BigQuery Job User on the project and BigQuery Data Editor on the dataset).
 
 ```bash
 python load_to_bigquery.py \
-  --file ./data.csv \
+  --file ./sample_data.csv \
   --project YOUR_GCP_PROJECT \
   --dataset YOUR_BIGQUERY_DATASET \
   --table YOUR_BIGQUERY_TABLE
 ```
+
+`sample_data.csv` contains five synthetic order records to try the pipeline.
+Replace it with your own CSV file when ready.
 
 Optionally pass `--location` when the dataset is in a specific BigQuery
 location, such as `US` or `europe-west1`.
