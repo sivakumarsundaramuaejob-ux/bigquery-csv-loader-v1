@@ -1,0 +1,6 @@
+.airflow/
+.airflow-venv/
+.venv/
+__pycache__/
+*.py[cod]
+data/orders_cdc/incoming/

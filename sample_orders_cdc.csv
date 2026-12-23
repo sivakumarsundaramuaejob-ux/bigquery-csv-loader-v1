@@ -1,0 +1,4 @@
+order_id,customer_id,order_date,amount,status,time_created,time_updated
+1001,C001,2026-03-14,49.95,completed,2026-03-14T09:00:00Z,2026-03-14T09:00:00Z
+1001,C001,2026-03-14,54.95,shipped,2026-03-14T09:00:00Z,2026-03-15T11:30:00Z
+1002,C002,2026-04-02,120.00,shipped,2026-04-02T10:15:00Z,2026-04-02T10:15:00Z
