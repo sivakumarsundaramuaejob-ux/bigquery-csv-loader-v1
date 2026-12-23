@@ -140,9 +140,10 @@ The Airflow task writes these records to the metadata database:
 - `catalog_assets` and `catalog_columns`: synced BigQuery table/column schema,
   descriptions, and editable tags.
 
-The dashboard displays recent runs, validation results, a lineage graph, and a
-searchable catalog. Catalog descriptions and column tags can be edited in the
-dashboard and are preserved when the BigQuery schema is synced again.
+The [Streamlit dashboard](./dashboard.py) displays recent runs, validation
+results, a lineage graph, and a searchable catalog. Catalog descriptions and
+column tags can be edited in the dashboard and are preserved when the BigQuery
+schema is synced again.
 
 Keep the Airflow and dashboard processes pointed at the same database URL. The
 default is `sqlite:///./pipeline_metadata.db`; the local SQLite database is
@@ -169,8 +170,10 @@ export PIPELINE_METADATA_URL="sqlite:///$PWD/pipeline_metadata.db"
 streamlit run dashboard.py
 ```
 
-The browser opens the local dashboard. Catalog schema is synced from the
-BigQuery target table after a successful CDC run. The generic
+After starting Streamlit, open [http://localhost:8501](http://localhost:8501)
+to view the dashboard. This address is local to your machine; the dashboard is
+not publicly hosted. Catalog schema is synced from the BigQuery target table
+after a successful CDC run. The generic
 `load_to_bigquery.py` CLI does not currently write these CDC metadata records.
 
 ### Technology stack
