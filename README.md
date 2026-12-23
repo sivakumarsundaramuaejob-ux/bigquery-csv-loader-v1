@@ -88,7 +88,8 @@ merge and overwritten when a failed file is retried.
 Both of the previously used Google Cloud projects are shut down and pending
 deletion. Use an active project and dataset; do not enable billing unless you
 choose to. Airflow needs access to the local input directory and Google
-Application Default Credentials.
+Application Default Credentials. It also writes pipeline run, validation,
+lineage, and catalog metadata to a local SQLite database by default.
 
 From the project directory, create a Python 3.11 environment and install
 Airflow using its matching constraints file:
@@ -99,11 +100,14 @@ source .airflow-venv/bin/activate
 python -m pip install "apache-airflow==2.10.5" \
   "google-cloud-bigquery>=3.25.0,<4.0.0" \
   --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.11.txt"
+python -m pip install -r requirements.txt \
+  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.11.txt"
 gcloud auth application-default login
 mkdir -p data/orders_cdc/incoming
 cp sample_orders_cdc.csv data/orders_cdc/incoming/orders_cdc_sample.csv
 export AIRFLOW_HOME="$PWD/.airflow"
 export AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags"
+export PIPELINE_METADATA_URL="sqlite:///$PWD/pipeline_metadata.db"
 airflow standalone
 ```
 
@@ -126,17 +130,103 @@ If the BigQuery dataset is in a non-default location, optionally set
 The included `sample_orders_cdc.csv` has two versions of order `1001` to
 demonstrate keeping the newest update.
 
+### Pipeline metadata and dashboard
+
+The Airflow task writes these records to the metadata database:
+
+- `pipeline_runs`: Airflow run ID, status, timestamps, file counts, and errors.
+- `validation_results`: per-file pass/fail results and validation issues.
+- `lineage_edges`: source CSV to BigQuery staging and staging to target edges.
+- `catalog_assets` and `catalog_columns`: synced BigQuery table/column schema,
+  descriptions, and editable tags.
+
+The dashboard displays recent runs, validation results, a lineage graph, and a
+searchable catalog. Catalog descriptions and column tags can be edited in the
+dashboard and are preserved when the BigQuery schema is synced again.
+
+Keep the Airflow and dashboard processes pointed at the same database URL. The
+default is `sqlite:///./pipeline_metadata.db`; the local SQLite database is
+appropriate for this single-machine prototype, not a multi-worker deployment.
+The SQLAlchemy schema also supports MySQL. For a MySQL deployment, create the
+database first, then set the same environment variable for Airflow and
+Streamlit, without committing credentials:
+
+```bash
+export PIPELINE_METADATA_URL="mysql+pymysql://USER:PASSWORD@MYSQL_HOST:3306/PIPELINE_DB"
+```
+
+URL-encode special characters in credentials. The MySQL user needs permission
+to create and update the metadata tables. If metadata storage is unavailable,
+the DAG fails instead of silently running without recording its metadata.
+
+In another Terminal window, activate the same Python environment and set the
+same metadata URL before starting the dashboard:
+
+```bash
+cd /path/to/bigquery-csv-loader-v1
+source .airflow-venv/bin/activate
+export PIPELINE_METADATA_URL="sqlite:///$PWD/pipeline_metadata.db"
+streamlit run dashboard.py
+```
+
+The browser opens the local dashboard. Catalog schema is synced from the
+BigQuery target table after a successful CDC run. The generic
+`load_to_bigquery.py` CLI does not currently write these CDC metadata records.
+
+### Technology stack
+
 ```mermaid
 flowchart LR
-    schedule["Airflow schedule<br/>every hour (UTC)"]
-    files["Incoming incremental CSV files<br/>local shared folder"]
-    validate["Validate structure and order fields"]
-    stage["BigQuery staging table<br/>load job; one file at a time"]
-    merge["MERGE by order_id<br/>keep newest time_updated"]
-    target["BigQuery orders_cdc table"]
-    archive["Archive successful files"]
-    schedule --> files --> validate --> stage --> merge --> target
+    subgraph Runtime["Application runtime"]
+        python["Python 3.11"]
+        airflow["Apache Airflow 2.10.5<br/>Hourly orchestration"]
+        streamlit["Streamlit + pandas<br/>Local dashboard"]
+    end
+    subgraph Pipeline["Pipeline code"]
+        validation["csv_validation.py<br/>orders_cdc.py + BigQuery SDK"]
+        metadata["metadata_store.py<br/>SQLAlchemy + PyMySQL"]
+    end
+    subgraph Services["Data services"]
+        bigquery["Google BigQuery<br/>Staging and target tables"]
+        metadb["SQLite by default<br/>MySQL supported"]
+    end
+    auth["Google ADC"]
+
+    airflow --> validation
+    validation --> bigquery
+    metadata --> metadb
+    airflow --> metadata
+    streamlit --> metadata
+    auth --> bigquery
+    python -. runs .-> airflow
+    python -. runs .-> streamlit
+```
+
+### System architecture
+
+```mermaid
+flowchart LR
+    files["Incoming CSV files<br/>local/shared folder"]
+    scheduler["Airflow scheduler<br/>hourly UTC"]
+    worker["Airflow task worker<br/>orders_cdc_hourly DAG"]
+    validator["Structural and CDC validation"]
+    stage["BigQuery staging table<br/>CSV load job"]
+    merge["BigQuery MERGE<br/>newest time_updated per order_id"]
+    target["BigQuery target table"]
+    archive["Archive processed files"]
+    store["Metadata store<br/>runs · validations · lineage · catalog"]
+    catalog["Sync target schema and descriptions"]
+    dashboard["Streamlit dashboard<br/>runs · quality · lineage · catalog"]
+
+    scheduler --> worker
+    files --> worker --> validator
+    validator -- valid --> stage --> merge --> target
     merge --> archive
+    validator -. pass/fail results .-> store
+    worker -. run status .-> store
+    merge -. lineage edges .-> store
+    target --> catalog --> store
+    store <--> dashboard
 ```
 
 ### Validation flow
@@ -212,8 +302,9 @@ flowchart LR
     job --> result
 ```
 
-The loader does not transform CSV values or persist lineage metadata; the job
-ID and row count are reported when the load completes.
+The generic CLI does not transform CSV values or persist lineage metadata; the
+job ID and row count are reported when the load completes. The Airflow CDC DAG
+persists its run, validation, lineage, and catalog metadata as described above.
 
 Optionally pass `--location` when the dataset is in a specific BigQuery
 location, such as `US` or `europe-west1`.

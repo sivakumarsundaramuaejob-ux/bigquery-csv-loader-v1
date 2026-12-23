@@ -1,1 +1,4 @@
 google-cloud-bigquery>=3.25.0,<4.0.0
+PyMySQL>=1.1.1,<2.0.0
+SQLAlchemy>=1.4.36,<2.0.0
+streamlit>=1.50.0,<2.0.0

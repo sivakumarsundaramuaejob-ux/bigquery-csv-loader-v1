@@ -3,4 +3,5 @@
 .venv/
 __pycache__/
 *.py[cod]
+pipeline_metadata.db
 data/orders_cdc/incoming/
