@@ -46,14 +46,16 @@ with pipeline_tab:
         run_frame = pd.DataFrame(runs)
         run_frame["started_at"] = run_frame["started_at"].astype(str)
         run_frame["finished_at"] = run_frame["finished_at"].astype(str)
+        run_frame = run_frame.rename(columns={"airflow_run_id": "trigger_id"})
         st.dataframe(
             run_frame[
                 [
+                    "run_id",
                     "started_at",
                     "status",
                     "source_files_count",
                     "files_processed",
-                    "airflow_run_id",
+                    "trigger_id",
                     "error_message",
                 ]
             ],
@@ -117,7 +119,9 @@ with catalog_tab:
     if not catalog_assets:
         st.info("The catalog will sync after a successful CDC run.")
     else:
-        search_text = st.text_input("Filter tables", placeholder="Project, dataset, or table")
+        search_text = st.text_input(
+            "Filter tables", placeholder="Project, dataset, or table"
+        )
         matching_assets = [
             asset
             for asset in catalog_assets

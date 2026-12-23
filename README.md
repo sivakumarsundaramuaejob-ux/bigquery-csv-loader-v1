@@ -1,4 +1,4 @@
-# BigQuery CSV Loader (V1)
+# BigQuery Data Pipeline
 
 A small command-line pipeline that loads a local CSV file into a Google BigQuery
 table. The CLI uses Application Default Credentials (ADC), autodetects the table
@@ -130,11 +130,35 @@ If the BigQuery dataset is in a non-default location, optionally set
 The included `sample_orders_cdc.csv` has two versions of order `1001` to
 demonstrate keeping the newest update.
 
+### Run one file with the local CDC agent
+
+The deterministic local CLI, [cdc_agent.py](./cdc_agent.py), accepts a CSV
+filename or path and a fully qualified BigQuery table. It immediately
+validates and CDC-merges the file using `order_id` and `time_updated`; it does
+not infer a schema or use an AI model. Configure Google ADC and use an active
+GCP project with BigQuery permissions and an existing dataset first. From the
+repository directory:
+
+```bash
+export ORDERS_CDC_INPUT_DIR="$PWD/data/orders_cdc/incoming"
+export PIPELINE_METADATA_URL="sqlite:///$PWD/pipeline_metadata.db"
+python cdc_agent.py orders_cdc_sample.csv YOUR_GCP_PROJECT.YOUR_DATASET.orders_cdc
+```
+
+For a complete path, pass the path instead of the filename. A filename is
+resolved from `ORDERS_CDC_INPUT_DIR` (default:
+`data/orders_cdc/incoming`). The command writes validation, run, lineage, and
+catalog metadata to the same store as the dashboard, then archives a
+successfully merged input file under `archive/`. Add `--location US` (or your
+dataset location) when needed. The input must use the exact orders CDC schema
+described above; this agent is not the generic append loader.
+
 ### Pipeline metadata and dashboard
 
 The Airflow task writes these records to the metadata database:
 
-- `pipeline_runs`: Airflow run ID, status, timestamps, file counts, and errors.
+- `pipeline_runs`: Airflow run or local CLI trigger ID, status, timestamps, file
+  counts, and errors.
 - `validation_results`: per-file pass/fail results and validation issues.
 - `lineage_edges`: source CSV to BigQuery staging and staging to target edges.
 - `catalog_assets` and `catalog_columns`: synced BigQuery table/column schema,
@@ -164,7 +188,7 @@ In another Terminal window, activate the same Python environment and set the
 same metadata URL before starting the dashboard:
 
 ```bash
-cd /path/to/bigquery-csv-loader-v1
+cd /path/to/bigquery-data-pipeline
 source .airflow-venv/bin/activate
 export PIPELINE_METADATA_URL="sqlite:///$PWD/pipeline_metadata.db"
 streamlit run dashboard.py
@@ -183,6 +207,7 @@ flowchart LR
     subgraph Runtime["Application runtime"]
         python["Python 3.11"]
         airflow["Apache Airflow 2.10.5<br/>Hourly orchestration"]
+        agent["cdc_agent.py<br/>Local one-file CDC command"]
         streamlit["Streamlit + pandas<br/>Local dashboard"]
     end
     subgraph Pipeline["Pipeline code"]
@@ -196,9 +221,11 @@ flowchart LR
     auth["Google ADC"]
 
     airflow --> validation
+    agent --> validation
     validation --> bigquery
     metadata --> metadb
     airflow --> metadata
+    agent --> metadata
     streamlit --> metadata
     auth --> bigquery
     python -. runs .-> airflow
@@ -210,6 +237,8 @@ flowchart LR
 ```mermaid
 flowchart LR
     files["Incoming CSV files<br/>local/shared folder"]
+    user["User provides filename<br/>and project.dataset.table"]
+    agent["Local CDC agent<br/>cdc_agent.py"]
     scheduler["Airflow scheduler<br/>hourly UTC"]
     worker["Airflow task worker<br/>orders_cdc_hourly DAG"]
     validator["Structural and CDC validation"]
@@ -221,12 +250,15 @@ flowchart LR
     catalog["Sync target schema and descriptions"]
     dashboard["Streamlit dashboard<br/>runs · quality · lineage · catalog"]
 
+    user --> agent
+    files --> agent --> validator
     scheduler --> worker
     files --> worker --> validator
     validator -- valid --> stage --> merge --> target
     merge --> archive
     validator -. pass/fail results .-> store
     worker -. run status .-> store
+    agent -. run status .-> store
     merge -. lineage edges .-> store
     target --> catalog --> store
     store <--> dashboard
